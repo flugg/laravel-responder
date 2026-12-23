@@ -161,6 +161,48 @@ class IncludeRelationTest extends TestCase
     }
 
     /**
+     * Assert that a list of relation names loads the requested relations.
+     */
+    public function testIncludeRelationsWithQueryArray()
+    {
+        $this->app->instance(Request::class, new Request(['with' => ['shipments', 'orders']]));
+
+        $response = responder()->success($this->product, ProductTransformer::class)->respond();
+
+        $this->assertEquals($this->responseData(array_merge($this->product->fresh()->toArray(), [
+            'shipments' => [$this->shipment->toArray()],
+            'orders' => [$this->order->toArray()],
+        ])), $response->getData(true));
+    }
+
+    /**
+     * Assert that request entries that aren't relation names are ignored.
+     */
+    public function testItIgnoresRequestEntriesThatAreNotRelationNames()
+    {
+        $this->app->instance(Request::class, new Request(['with' => ['shipments', ['orders']]]));
+
+        $response = responder()->success($this->product, ProductTransformer::class)->respond();
+
+        $this->assertEquals($this->responseData(array_merge($this->product->fresh()->toArray(), [
+            'shipments' => [$this->shipment->toArray()],
+        ])), $response->getData(true));
+    }
+
+    /**
+     * Assert that a null parameter disables relation loading from the request.
+     */
+    public function testItIgnoresRequestRelationsWhenDisabled()
+    {
+        config(['responder.load_relations_parameter' => null]);
+        $this->app->instance(Request::class, new Request(['shipments', 'with' => 'orders']));
+
+        $response = responder()->success($this->product, ProductTransformer::class)->respond();
+
+        $this->assertEquals($this->responseData($this->product->fresh()->toArray()), $response->getData(true));
+    }
+
+    /**
      * Assert that it automatically includes relationships declared in the $load property
      * of a transformer class when given a dedicated transformer.
      */
