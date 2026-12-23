@@ -219,13 +219,44 @@ class ResponderServiceProvider extends BaseServiceProvider
 
         $this->app->bind(TransformBuilder::class, function ($app) {
             $request = $this->app->make(Request::class);
-            $relations = $request->input($this->app->config['responder.load_relations_parameter'], []);
+            $relations = $this->requestedRelations($request);
             $fieldsets = $request->input($app->config['responder.filter_fields_parameter'], []);
 
             return (new TransformBuilder($app->make(ResourceFactoryContract::class), $app->make(TransformFactoryContract::class), $app->make(PaginatorFactoryContract::class)))->serializer($app->make(SerializerAbstract::class))
-                ->with(is_string($relations) ? explode(',', $relations) : $relations)
+                ->with($relations)
                 ->only($fieldsets);
         });
+    }
+
+    /**
+     * Get the relation names requested for automatic loading.
+     */
+    protected function requestedRelations(Request $request): array
+    {
+        $parameter = $this->app->config['responder.load_relations_parameter'];
+
+        if ($parameter === null) {
+            return [];
+        }
+
+        $relations = $request->input($parameter, []);
+
+        if (is_string($relations)) {
+            return explode(',', $relations);
+        }
+
+        if (! is_array($relations)) {
+            return [];
+        }
+
+        $names = [];
+        foreach ($relations as $key => $name) {
+            if (is_int($key) && is_string($name)) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
     }
 
     /**
